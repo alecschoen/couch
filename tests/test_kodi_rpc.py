@@ -1,3 +1,6 @@
+import asyncio
+import contextlib
+
 import pytest
 
 from couchd.kodi_rpc import KodiRpc, KodiRpcError
@@ -38,3 +41,35 @@ async def test_kodi_not_running(kodi):
     await kodi.stop()  # the fixture stops it again, which is harmless
     with pytest.raises(KodiRpcError, match="can't reach Kodi"):
         await KodiRpc(port=port).call("JSONRPC.Ping")
+
+
+async def test_notifications_come_until_kodi_goes_away(kodi):
+    got = []
+
+    async def listen():
+        async with contextlib.aclosing(KodiRpc(port=kodi.port).notifications()) as notes:
+            async for note in notes:
+                got.append(note["method"])
+
+    task = asyncio.create_task(listen())
+    for _ in range(100):
+        if kodi.listeners():
+            break
+        await asyncio.sleep(0.01)
+    await kodi.notify("Player.OnAVStart")
+    await kodi.notify("Player.OnStop")
+    for _ in range(100):
+        if len(got) == 2:
+            break
+        await asyncio.sleep(0.01)
+    await kodi.stop()
+    await asyncio.wait_for(task, 1)  # ends when Kodi closes the connection
+    assert got == ["Player.OnAVStart", "Player.OnStop"]
+
+
+async def test_notifications_without_kodi(kodi):
+    port = kodi.port
+    await kodi.stop()
+    with pytest.raises(KodiRpcError, match="can't reach Kodi"):
+        async for _ in KodiRpc(port=port).notifications():
+            pass

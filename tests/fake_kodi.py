@@ -12,18 +12,32 @@ class FakeKodi:
         self.chatty = True  # send a notification before each reply, as Kodi does
         self.port = 0
         self._server: asyncio.Server | None = None
+        self._writers: set[asyncio.StreamWriter] = set()
 
     async def start(self) -> None:
         self._server = await asyncio.start_server(self._client, "127.0.0.1", 0)
         self.port = self._server.sockets[0].getsockname()[1]
 
     async def stop(self) -> None:
+        for writer in list(self._writers):
+            writer.close()
         self._server.close()
         await self._server.wait_closed()
+
+    def listeners(self) -> int:
+        return len(self._writers)
+
+    async def notify(self, method: str) -> None:
+        """Send a notification to every connected client, as Kodi does."""
+        note = json.dumps({"jsonrpc": "2.0", "method": method, "params": {"data": None}})
+        for writer in list(self._writers):
+            writer.write(note.encode())
+            await writer.drain()
 
     async def _client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         decoder = json.JSONDecoder()
         buffer = ""
+        self._writers.add(writer)
         try:
             while chunk := await reader.read(4096):
                 buffer += chunk.decode()
@@ -40,7 +54,10 @@ class FakeKodi:
                     await asyncio.sleep(0.01)
                     writer.write(data[len(data) // 2 :])
                     await writer.drain()
+        except ConnectionError:
+            pass
         finally:
+            self._writers.discard(writer)
             writer.close()
 
     def _answer(self, request: dict) -> bytes:

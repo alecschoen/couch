@@ -21,6 +21,11 @@ doesn't try again: the card keeps its HDMI profile, available, with no sink, and
 stays on the jack. So a sound card whose profile should have a sink and has had none for
 HEAL_AFTER gets the profile set again (off, then back), which makes the sink. A few times
 at most, while it stays lost.
+
+`reopen` suspends a sink and resumes it. With streams playing PipeWire closes the ALSA
+device and opens it again at once, so the driver goes through its setup again; the streams
+stay where they are and miss a moment of sound. The Pi's HDMI driver needs that after a
+screen mode change (couchd/hdmi_sound.py).
 """
 
 import asyncio
@@ -381,6 +386,15 @@ class PipewireAudio(AudioBackend):
             except PactlError as e:  # it may have just ended
                 log.debug("couldn't move a stream", extra={"error": str(e)})
         await self.refresh()
+
+    async def reopen(self, output_id: str) -> None:
+        sink = next((s for s in self._sinks if s.output.id == output_id), None)
+        if sink is None:
+            raise BackendError(f"{output_id} isn't there")
+        try:
+            await self.pactl.run("suspend-sink", sink.name, "1")
+        finally:
+            await self.pactl.run("suspend-sink", sink.name, "0")
 
     async def set_volume(self, volume: int) -> None:
         sink = self._need_current()

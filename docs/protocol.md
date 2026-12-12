@@ -238,6 +238,7 @@ The text `ping` gets `pong`.
 | `audio.set_muted` | `muted` (bool) |
 | `audio.step_volume` | `by` (-100 to 100). Up or down from where it is, at most the limit. Up unmutes |
 | `audio.toggle_muted` | Mute or unmute |
+| `audio.reopen` | `output`. Close its sound device and open it again; couchd does it for `tv` after Kodi changes the screen mode (#102) |
 | `bluetooth.scan` | `on` (bool). Scanning stops by itself after 2 minutes; send it again to keep going |
 | `bluetooth.pair` | `address`. Pairs and trusts; an audio device is then connected too, so one press does it |
 | `bluetooth.connect`, `.disconnect`, `.forget` | `address` |

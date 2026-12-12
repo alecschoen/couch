@@ -234,6 +234,16 @@ def test_a_card_whose_profile_has_no_sink_has_lost_it():
     assert lost_sinks([card(70, "bluez_card.AA_BB", "a2dp-sink")], []) == {}  # ALSA only
 
 
+async def test_reopen_suspends_the_sink_and_resumes_it(pi):
+    server, audio = pi
+    await audio.reopen("tv")
+    suspends = [c for c in server.calls if c[0] == "suspend-sink"]
+    assert suspends == [("suspend-sink", PI_HDMI0, "1"), ("suspend-sink", PI_HDMI0, "0")]
+    assert server.suspended == {PI_HDMI0: False}
+    with pytest.raises(BackendError):
+        await audio.reopen("bluetooth:nobody")
+
+
 async def test_a_lost_hdmi_sink_is_made_again_and_the_tv_comes_back():
     # After the TV's standby while Kodi played: WirePlumber couldn't make the HDMI sink again
     # ("Device or resource busy") and left the card with its profile and no sink.
