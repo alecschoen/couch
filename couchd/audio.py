@@ -85,6 +85,7 @@ class AudioService(Service):
         commands.add("audio.set_muted", self._set_muted)
         commands.add("audio.step_volume", self._step_volume)
         commands.add("audio.toggle_muted", self._toggle_muted)
+        commands.add("audio.reopen", self._reopen)
         self._unwatch = self.ctx.settings.on_change(self._setting_changed)
         self._tasks = [
             asyncio.create_task(self._reconcile_loop()),
@@ -300,6 +301,20 @@ class AudioService(Service):
             self.ctx.saved.set(SAVED_OUTPUT, previous)
             raise
         await self.reconcile(chosen=True)
+
+    async def _reopen(self, args: dict[str, Any]) -> None:
+        await self.reopen(arg(args, "output", str), why="asked")
+
+    async def reopen(self, output_id: str, *, why: str) -> None:
+        """Open the output's sound device again (AudioBackend.reopen)."""
+        if self._output(output_id) is None:
+            raise CommandError(f"no output {output_id!r}")
+        try:
+            async with self._lock:
+                await self.backend.reopen(output_id)
+        except BackendError as e:
+            raise CommandError(str(e)) from e
+        log.info("sound device opened again", extra={"output": output_id, "why": why})
 
     async def _cycle_output(self, args: dict[str, Any]) -> None:
         available = [o for o in self.backend.outputs() if o.available]

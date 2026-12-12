@@ -136,6 +136,7 @@ class FakePulse(Pactl):
         # card -> the sink it makes when its profile is set (to other than "off")
         self.card_sinks: dict[str, dict[str, Any]] = {}
         self.calls: list[tuple[str, ...]] = []
+        self.suspended: dict[str, bool] = {}  # sink -> last suspend-sink
         self.up = True
         self._subscribers: list[asyncio.Queue[str | None]] = []
 
@@ -203,6 +204,9 @@ class FakePulse(Pactl):
                     self.remove_sink(s["name"])
                 if profile != "off" and name in self.card_sinks:
                     self.add_sink(json.loads(json.dumps(self.card_sinks[name])))
+            case ("suspend-sink", name, flag):
+                self._need(name)
+                self.suspended[name] = flag == "1"
             case ("set-sink-mute", name, flag):
                 self._need(name)["mute"] = flag == "1"
                 self._emit(f"Event 'change' on sink #{self.sinks[name]['index']}")

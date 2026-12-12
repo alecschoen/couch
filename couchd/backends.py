@@ -171,6 +171,10 @@ class AudioBackend(Backend):
     @abstractmethod
     async def set_muted(self, muted: bool) -> None: ...
 
+    async def reopen(self, output_id: str) -> None:
+        """Close the output's sound device and open it again, streams and all, so its
+        driver sets it up for the screen mode as it is now (couchd/hdmi_sound.py)."""
+
 
 # --- Bluetooth -----------------------------------------------------------------------------
 

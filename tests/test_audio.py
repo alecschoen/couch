@@ -102,6 +102,13 @@ async def test_choosing_the_current_output_says_nothing(ctx, fake):
     assert toasts(sub) == []
 
 
+async def test_reopen_opens_the_sound_device_again(ctx, fake):
+    await run(ctx, "audio.reopen", output="tv")
+    assert fake.backend.reopened == ["tv"]
+    with pytest.raises(CommandError, match="no output"):
+        await run(ctx, "audio.reopen", output="usb:nothing")
+
+
 async def test_no_saved_choice_means_the_tv(ctx):
     audio = FakeAudio(speed=0)
     audio._current = "jack"  # wherever PipeWire happened to start

@@ -8,6 +8,8 @@ out by id.
     kodi = KodiRpc()
     await kodi.call("JSONRPC.Ping")      # "pong"
     await kodi.pause()                   # pauses whatever plays; nothing if nothing does
+    async for note in kodi.notifications():   # {"method": "Player.OnStop", ...}, until
+        ...                                   # Kodi goes away
 """
 
 import asyncio
@@ -15,6 +17,7 @@ import codecs
 import contextlib
 import json
 import logging
+from collections.abc import AsyncIterator
 from typing import Any
 
 from couchd.backends import BackendError
@@ -63,6 +66,27 @@ class KodiRpc:
             raise KodiRpcError(f"{method}: {reply['error'].get('message', reply['error'])}")
         return reply.get("result")
 
+    async def notifications(self) -> AsyncIterator[dict[str, Any]]:
+        """Kodi's notifications, on a connection of their own, until Kodi closes it. Raises
+        KodiRpcError if Kodi isn't there."""
+        try:
+            async with asyncio.timeout(self.timeout):
+                reader, writer = await asyncio.open_connection(self.host, self.port)
+        except TimeoutError as e:
+            raise KodiRpcError("Kodi didn't answer") from e
+        except OSError as e:
+            raise KodiRpcError(f"can't reach Kodi: {e.strerror or e}") from e
+        try:
+            async for message in _messages(reader):
+                if "method" in message and "id" not in message:
+                    yield message
+        except OSError as e:
+            raise KodiRpcError(f"lost Kodi: {e.strerror or e}") from e
+        finally:
+            writer.close()
+            with contextlib.suppress(OSError):
+                await writer.wait_closed()
+
     async def pause(self) -> int:
         """Pause every active player. Returns how many there were."""
         players = await self.call("Player.GetActivePlayers") or []
@@ -74,13 +98,19 @@ class KodiRpc:
 
 
 async def _read_reply(reader: asyncio.StreamReader, request_id: int) -> dict[str, Any]:
+    async with contextlib.aclosing(_messages(reader)) as messages:
+        async for message in messages:
+            if message.get("id") == request_id:
+                return message
+    raise KodiRpcError("Kodi closed the connection")
+
+
+async def _messages(reader: asyncio.StreamReader) -> AsyncIterator[dict[str, Any]]:
+    """The JSON objects Kodi sends, until it closes the connection."""
     decoder = json.JSONDecoder()
     text = codecs.getincrementaldecoder("utf-8")(errors="replace")  # a chunk can split a char
     buffer = ""
-    while True:
-        chunk = await reader.read(65536)
-        if not chunk:
-            raise KodiRpcError("Kodi closed the connection")
+    while chunk := await reader.read(65536):
         buffer += text.decode(chunk)
         while buffer:
             buffer = buffer.lstrip()
@@ -89,5 +119,5 @@ async def _read_reply(reader: asyncio.StreamReader, request_id: int) -> dict[str
             except json.JSONDecodeError:
                 break  # the rest hasn't arrived yet
             buffer = buffer[end:]
-            if isinstance(message, dict) and message.get("id") == request_id:
-                return message
+            if isinstance(message, dict):
+                yield message

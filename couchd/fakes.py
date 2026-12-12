@@ -113,6 +113,7 @@ class FakeAudio(AudioBackend):
         self._current = "tv"
         self._volume = {"tv": 40, "jack": 25}
         self._muted = False
+        self.reopened: list[str] = []
 
     def outputs(self) -> list[Output]:
         return list(self._outputs)
@@ -125,6 +126,11 @@ class FakeAudio(AudioBackend):
 
     def muted(self) -> bool:
         return self._muted
+
+    async def reopen(self, output_id: str) -> None:
+        if self._find(output_id) is None:
+            raise BackendError(f"{output_id} isn't there")
+        self.reopened.append(output_id)
 
     async def set_output(self, output_id: str) -> None:
         output = self._find(output_id)

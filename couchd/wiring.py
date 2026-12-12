@@ -16,6 +16,7 @@ from couchd.config import MqttConfig
 from couchd.display import FakeDisplay, SystemdDisplay
 from couchd.evening import EveningService
 from couchd.fakes import FakeAudio, FakeBluetooth, FakeKeyboard, FakeTv, FakeWifi
+from couchd.hdmi_sound import HdmiSoundService
 from couchd.idle import IdleService
 from couchd.kodi import FakeKodi, KodiClient
 from couchd.kodi_rpc import KodiRpc
@@ -60,6 +61,7 @@ def _services(ctx: Context, *, dev: bool) -> list[Service]:
             RemoteService(ctx, tv, FakeKeyboard(), overlay=overlay),
             sound,
             TvVolumeService(ctx, tv, sound),
+            HdmiSoundService(ctx, sound, None),
             BluetoothService(ctx, bluetooth),
             WifiService(ctx, FakeWifi()),
             *apps,
@@ -80,6 +82,7 @@ def _services(ctx: Context, *, dev: bool) -> list[Service]:
         RemoteService(ctx, tv, UinputKeyboard(), overlay=overlay),
         sound,
         TvVolumeService(ctx, tv, sound),
+        HdmiSoundService(ctx, sound, KodiRpc()),  # #102
         BluetoothService(ctx, BluezBluetooth()),
         WifiService(ctx, NmWifi()),
         *apps,
