@@ -70,10 +70,13 @@ _COMMON = {
     **{str(n): code for n, code in enumerate(uinput.DIGITS)},
 }
 # What each kind of app gets typed. Back is the browser's Back key in Chromium (history back
-# on an ordinary page) and Backspace in Kodi (its default keymap's Back).
+# on an ordinary page) and Backspace in Kodi (its default keymap's Back). Kodi gets no Pause:
+# it reads that key as PlayPause, a toggle, so the Pause the TV sends when it goes to standby
+# would start a paused video again. couchd pauses Kodi over its JSON-RPC instead
+# (couchd/apps.py), which only ever pauses.
 KEYMAPS: dict[str, dict[str, int]] = {
     "chromium": {**_COMMON, "back": uinput.KEY_BACK},
-    "kodi": {**_COMMON, "back": uinput.KEY_BACKSPACE},
+    "kodi": {**{k: v for k, v in _COMMON.items() if k != "pause"}, "back": uinput.KEY_BACKSPACE},
 }
 # Per-app changes on top of its kind's keymap, by app id. YouTube's TV interface takes
 # Escape as Back, as a TV's Return; BrowserBack would be history back, and the first entry

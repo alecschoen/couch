@@ -393,6 +393,16 @@ async def test_holding_back_is_home(ctx, remote):
     assert remote.keyboard.typed == []
 
 
+async def test_pause_is_not_typed_into_kodi(ctx, remote):
+    # Kodi would toggle: a paused video would play when the TV goes to standby. The key
+    # message still goes out, for couchd/apps.py to pause Kodi over JSON-RPC.
+    in_front(ctx, "plex")
+    sub = ctx.bus.subscribe()
+    remote.tv.key_tapped("pause")
+    assert keys(sub) == [("pause", "plex")]
+    assert remote.keyboard.typed == []
+
+
 async def test_another_button_during_back_ends_it(ctx, remote):
     in_front(ctx, "launcher")
     sub = ctx.bus.subscribe()
